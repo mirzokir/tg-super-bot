@@ -1,0 +1,58 @@
+version: "3.9"
+
+services:
+  bot:
+    build: .
+    container_name: amity_bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./uploads:/app/uploads
+      - ./logs:/app/logs
+      - ./credentials.json:/app/credentials.json:ro
+    networks:
+      - amity_net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: amity_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - amity_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: amity_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: >
+      sh -c 'if [ -n "$$REDIS_PASSWORD" ]; then
+        redis-server --requirepass "$$REDIS_PASSWORD";
+      else
+        redis-server;
+      fi'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    volumes:
+      - redis_data:/data
+    networks:
+      - amity_net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  amity_net:
+    driver: bridge
